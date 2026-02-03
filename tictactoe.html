@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic-Tac-Toe (Scoreboard & Options)</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            background-color: #f0f2f5;
+            margin: 0;
+        }
+
+        h1 { color: #333; margin-bottom: 10px; }
+
+        /* --- NEW: Scoreboard Styles --- */
+        .scoreboard {
+            display: flex;
+            justify-content: space-between;
+            width: 310px;
+            margin-bottom: 20px;
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .score-box {
+            text-align: center;
+        }
+        .score-label { font-size: 0.8rem; color: #666; font-weight: bold; }
+        .score-val { font-size: 1.5rem; font-weight: bold; }
+        .score-val.x { color: #007bff; }
+        .score-val.o { color: #dc3545; }
+
+        /* Game Board */
+        .game-container {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            grid-template-rows: repeat(3, 100px);
+            gap: 5px;
+            background-color: #333;
+            border: 5px solid #333;
+            border-radius: 5px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .cell {
+            background-color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            outline: none; 
+        }
+        .cell:hover { background-color: #f9f9f9; }
+        .cell:focus { background-color: #e2e6ea; box-shadow: inset 0 0 0 4px #007bff; }
+        .cell.x { color: #007bff; }
+        .cell.o { color: #dc3545; }
+
+        .status {
+            margin-top: 20px;
+            font-size: 1.5rem;
+            font-weight: 500;
+            color: #555;
+            height: 1.5rem;
+        }
+
+        /* Controls Container */
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 1rem;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            font-family: inherit;
+        }
+
+        .restart-btn {
+            background-color: #333;
+            color: white;
+        }
+        .restart-btn:hover, .restart-btn:focus {
+            background-color: #555;
+            outline: 2px solid #007bff;
+            outline-offset: 2px;
+        }
+
+        /* Secondary Button Style */
+        .switch-btn {
+            background-color: #e2e6ea;
+            color: #333;
+        }
+        .switch-btn:hover, .switch-btn:focus {
+            background-color: #dbe0e5;
+            outline: 2px solid #007bff;
+            outline-offset: 2px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Tic-Tac-Toe</h1>
+
+    <div class="scoreboard">
+        <div class="score-box">
+            <div class="score-label">PLAYER X</div>
+            <div class="score-val x" id="scoreX">0</div>
+        </div>
+        <div class="score-box">
+            <div class="score-label">DRAWS</div>
+            <div class="score-val" id="scoreDraw">0</div>
+        </div>
+        <div class="score-box">
+            <div class="score-label">PLAYER O</div>
+            <div class="score-val o" id="scoreO">0</div>
+        </div>
+    </div>
+    
+    <div class="game-container" id="board">
+        <div class="cell" data-index="0" tabindex="0"></div>
+        <div class="cell" data-index="1" tabindex="0"></div>
+        <div class="cell" data-index="2" tabindex="0"></div>
+        <div class="cell" data-index="3" tabindex="0"></div>
+        <div class="cell" data-index="4" tabindex="0"></div>
+        <div class="cell" data-index="5" tabindex="0"></div>
+        <div class="cell" data-index="6" tabindex="0"></div>
+        <div class="cell" data-index="7" tabindex="0"></div>
+        <div class="cell" data-index="8" tabindex="0"></div>
+    </div>
+
+    <div class="status" id="status">Player X's Turn</div>
+    
+    <div style="margin-top: 10px; font-size: 0.9rem; color: #666;">
+        Use <b>Arrows</b> to move, <b>Enter</b> to select
+    </div>
+
+    <div class="controls">
+        <button class="switch-btn" id="switchBtn">Start with: O</button>
+        <button class="restart-btn" id="restartBtn">Restart Game</button>
+    </div>
+
+    <script>
+        // --- Game State ---
+        let boardState = ["", "", "", "", "", "", "", "", ""];
+        let isGameActive = true;
+        
+        // New State Variables
+        let startingPlayer = "X"; // Tracks who *should* start
+        let currentPlayer = "X";  // Tracks who is *currently* playing
+        let scores = { X: 0, O: 0, Draw: 0 };
+
+        // --- DOM Elements ---
+        const statusDisplay = document.getElementById('status');
+        const restartBtn = document.getElementById('restartBtn');
+        const switchBtn = document.getElementById('switchBtn');
+        const cells = document.querySelectorAll('.cell');
+        const scoreXEl = document.getElementById('scoreX');
+        const scoreOEl = document.getElementById('scoreO');
+        const scoreDrawEl = document.getElementById('scoreDraw');
+
+        const winningConditions = [
+            [0, 1, 2], [3, 4, 5], [6, 7, 8],
+            [0, 3, 6], [1, 4, 7], [2, 5, 8],
+            [0, 4, 8], [2, 4, 6]
+        ];
+
+        // --- Core Logic ---
+
+        function handleCellClick(event) {
+            const clickedCell = event.target;
+            const clickedCellIndex = parseInt(clickedCell.getAttribute('data-index'));
+
+            if (boardState[clickedCellIndex] !== "" || !isGameActive) {
+                return;
+            }
+
+            handleCellPlayed(clickedCell, clickedCellIndex);
+            handleResultValidation();
+        }
+
+        function handleCellKeydown(event) {
+            const index = parseInt(event.target.getAttribute('data-index'));
+            
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                handleCellClick(event);
+                return;
+            }
+
+            let nextIndex = null;
+            if (event.key === 'ArrowRight') {
+                nextIndex = index + 1;
+                if (index % 3 === 2) nextIndex = null;
+            } else if (event.key === 'ArrowLeft') {
+                nextIndex = index - 1;
+                if (index % 3 === 0) nextIndex = null;
+            } else if (event.key === 'ArrowDown') {
+                nextIndex = index + 3;
+            } else if (event.key === 'ArrowUp') {
+                nextIndex = index - 3;
+            }
+
+            if (nextIndex !== null && nextIndex >= 0 && nextIndex < 9) {
+                cells[nextIndex].focus();
+            }
+        }
+
+        function handleCellPlayed(clickedCell, clickedCellIndex) {
+            boardState[clickedCellIndex] = currentPlayer;
+            clickedCell.innerText = currentPlayer;
+            clickedCell.classList.add(currentPlayer.toLowerCase());
+        }
+
+        function handleResultValidation() {
+            let roundWon = false;
+            for (let i = 0; i < winningConditions.length; i++) {
+                const [a, b, c] = winningConditions[i];
+                if (boardState[a] && boardState[a] === boardState[b] && boardState[a] === boardState[c]) {
+                    roundWon = true;
+                    break;
+                }
+            }
+
+            if (roundWon) {
+                statusDisplay.innerText = `Player ${currentPlayer} Wins!`;
+                isGameActive = false;
+                updateScore(currentPlayer); // Update Score
+                return;
+            }
+
+            if (!boardState.includes("")) {
+                statusDisplay.innerText = "Game ended in a Draw!";
+                isGameActive = false;
+                updateScore('Draw'); // Update Score
+                return;
+            }
+
+            currentPlayer = currentPlayer === "X" ? "O" : "X";
+            statusDisplay.innerText = `Player ${currentPlayer}'s Turn`;
+        }
+
+        // --- NEW: Score Handling ---
+        function updateScore(winner) {
+            if (winner === 'X') {
+                scores.X++;
+                scoreXEl.innerText = scores.X;
+            } else if (winner === 'O') {
+                scores.O++;
+                scoreOEl.innerText = scores.O;
+            } else {
+                scores.Draw++;
+                scoreDrawEl.innerText = scores.Draw;
+            }
+        }
+
+        // --- NEW: Switch Starter Logic ---
+        function handleSwitchStarter() {
+            // Toggle the starting player preference
+            startingPlayer = startingPlayer === "X" ? "O" : "X";
+            
+            // Update the button text to show what happens if you click it AGAIN
+            // e.g. If I just set it to O, the button should offer to set it back to X
+            const nextOption = startingPlayer === "X" ? "O" : "X";
+            switchBtn.innerText = `Start with: ${nextOption}`;
+
+            // Restart the game immediately to apply change
+            handleRestartGame();
+        }
+
+        function handleRestartGame() {
+            isGameActive = true;
+            currentPlayer = startingPlayer; // Set to the chosen starter
+            boardState.fill("");
+            statusDisplay.innerText = `Player ${currentPlayer}'s Turn`;
+            
+            cells.forEach(cell => {
+                cell.innerText = "";
+                cell.classList.remove('x', 'o');
+            });
+            cells[0].focus();
+        }
+
+        // --- Event Listeners ---
+        cells.forEach(cell => {
+            cell.addEventListener('click', handleCellClick);
+            cell.addEventListener('keydown', handleCellKeydown);
+        });
+        restartBtn.addEventListener('click', handleRestartGame);
+        switchBtn.addEventListener('click', handleSwitchStarter);
+
+        // --- Init ---
+        window.onload = function() {
+            cells[0].focus();
+        };
+    </script>
+</body>
+</html>
